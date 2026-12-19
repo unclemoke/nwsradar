@@ -1,0 +1,12 @@
+// Cloudflare config for NWS Radar. Static files only: there is no Worker script, so Cloudflare serves site/ straight
+// from its asset store. Requests for static assets are free and unlimited, and never run (or bill) any code.
+// Deploy from this folder with:  npx.cmd wrangler deploy
+{
+  "name": "nwsradar",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "./site"
+  },
+  "routes": [{ "pattern": "radar.unclemoke.com", "custom_domain": true }],
+  "observability": { "enabled": false }
+}

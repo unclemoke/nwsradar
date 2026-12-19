@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NWS Radar</title>
+<meta name="description" content="NWS NEXRAD radar and active alerts on a plain map. No ads, no tracking.">
+<meta name="theme-color" content="#10161c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="progress" aria-hidden="true"><div class="bar"></div></div>
+
+<div id="map"></div>
+
+<header id="top">
+  <button id="btnPanel" class="chip main" aria-label="Radar settings">
+    <span id="sumProduct">Base reflectivity</span>
+    <span id="sumWhere" class="dim">National mosaic</span>
+  </button>
+  <div id="status" class="chip status" hidden></div>
+</header>
+
+<div id="sideBtns">
+  <button id="btnAlerts" class="round" aria-label="Alerts in view"><span class="ico">⚠</span><span id="alertCount" class="badge" hidden>0</span></button>
+  <button id="btnLocate" class="round" aria-label="My location">◎</button>
+  <div id="brand" role="button" tabindex="0" aria-label="unclemoke.com"><img src="img/mk.png" alt="MK">
+    <a class="tip" href="https://unclemoke.com/" target="_blank" rel="noopener">UNCLEMOKE.COM -- NOW WITH 12% MORE!</a></div>
+</div>
+
+<footer id="loopbar">
+  <div class="row">
+    <button id="btnPlay" class="round play" aria-label="Play loop">▶</button>
+    <input id="frameSlider" type="range" min="0" max="0" value="0" aria-label="Radar frame">
+    <div id="timeBox"><div id="timeLabel">–</div><div id="ageLabel" class="dim"></div></div>
+  </div>
+  <div class="row row2">
+    <button id="legend" aria-label="Color legend"><div class="strip"></div><div class="ticks"></div></button>
+    <div id="units" class="dim"></div>
+    <div id="scale"><div class="sbar"></div><div class="slabel"></div></div>
+  </div>
+</footer>
+
+<section id="panel" hidden>
+  <div class="panelHead"><strong>Radar</strong><button id="btnPanelClose" class="x" aria-label="Close">✕</button></div>
+  <label>Source
+    <select id="selMode">
+      <option value="national">National mosaic</option>
+      <option value="site">Single radar site</option>
+    </select>
+  </label>
+  <label id="rowSite">Radar site
+    <select id="selSite"></select>
+  </label>
+  <button id="btnNearest" class="wide">Use nearest radar to me</button>
+  <label>Product
+    <select id="selProduct"></select>
+  </label>
+  <label>Radar opacity <span id="opVal" class="dim"></span>
+    <input id="rngOpacity" type="range" min="20" max="100" step="5">
+  </label>
+  <label>Loop length
+    <select id="selLoop">
+      <option value="30">30 minutes</option>
+      <option value="60">1 hour</option>
+      <option value="120">2 hours</option>
+    </select>
+  </label>
+  <label>Loop speed
+    <select id="selSpeed">
+      <option value="800">Slow</option>
+      <option value="450">Normal</option>
+      <option value="220">Fast</option>
+    </select>
+  </label>
+  <hr>
+  <label>Alerts
+    <select id="selAlerts">
+      <option value="off">Off</option>
+      <option value="warn">Warnings only</option>
+      <option value="land">All land alerts</option>
+      <option value="all">All, including marine</option>
+    </select>
+  </label>
+  <hr>
+  <label>Basemap
+    <select id="selBase">
+      <option value="dark">Dark</option>
+      <option value="streets">Streets</option>
+      <option value="topo">USGS topo</option>
+      <option value="imagery">USGS imagery</option>
+      <option value="relief">USGS shaded relief</option>
+    </select>
+  </label>
+  <label class="check"><input id="chkLines" type="checkbox"> State &amp; county lines over radar</label>
+  <label class="check"><input id="chkSites" type="checkbox"> Show radar site markers</label>
+  <label class="check"><input id="chkStartHere" type="checkbox"> Open at my location</label>
+  <p class="fine">Radar: NWS (opengeo.ncep.noaa.gov). Alerts: api.weather.gov. Your browser talks to them directly;
+    this site stores nothing and tracks nothing. <a href="about.html">About</a></p>
+</section>
+
+<section id="sheet" hidden>
+  <div class="panelHead"><strong id="sheetTitle">Alerts</strong><button id="btnSheetClose" class="x" aria-label="Close">✕</button></div>
+  <div id="sheetBody"></div>
+</section>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "nwsradar-tools",
+  "private": true,
+  "description": "Rebuilds site/zones/*.json from NWS shapefiles (see build-zones.sh)",
+  "license": "MIT",
+  "dependencies": {
+    "leaflet": "^1.9.4",
+    "mapshaper": "^0.6.121"
+  }
+}
