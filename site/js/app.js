@@ -33,7 +33,7 @@ const save = () => localStorage.setItem("nwsradar.v1", JSON.stringify(S));
 // ------------------------------------------------------------------ map
 const map = L.map("map", { zoomControl: false, attributionControl: true, worldCopyJump: false, minZoom: 3, maxZoom: 12 })
   .setView([S.view[0], S.view[1]], S.view[2]);
-map.attributionControl.setPrefix('<span class="credit">A vibe-coded site by Uncle Moke and Claude Opus 5.5</span>');
+map.attributionControl.setPrefix('<span class="credit">A <a href="https://github.com/unclemoke/nwsradar" target="_blank" rel="noopener">vibe-coded site</a> by Uncle Moke and Claude Opus 5.5</span>');
 map.createPane("radar").style.zIndex = 380;
 map.createPane("labels").style.zIndex = 450;
 map.getPane("labels").style.pointerEvents = "none";

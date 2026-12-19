@@ -2,7 +2,7 @@
 // signal. Pages and code: network first, the copy if the network fails or takes over 4 s. Alert zone outlines
 // (zones/*.json, big and rarely changed): copy first, kept once fetched. Radar images and alerts come from NWS's own
 // servers, which this worker never touches.
-const CACHE = "nwsradar-8";
+const CACHE = "nwsradar-9";
 const SLOW_MS = 4000;
 const PRECACHE = [
   "./", "index.html", "about.html", "css/app.css", "js/app.js", "js/alerts.js", "js/progress.js", "data/sites.json",
