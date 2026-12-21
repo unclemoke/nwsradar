@@ -26,10 +26,11 @@ const $ = (id) => document.getElementById(id);
 
 // ------------------------------------------------------------------ saved settings
 const DEFAULTS = { mode: "national", site: null, natProduct: "conus_bref_qcd", siteProduct: "sr_bref", opacity: 0.75,
-  loopMin: 60, speed: 450, alerts: "land", sat: "off", satOpacity: 0.6, base: "dark", lines: true, sites: true, startHere: true, view: [39, -96, 4] };
+  loopMin: 60, speed: 450, alerts: "land", clouds: true, satKind: "ir", satOpacity: 0.6, base: "dark", lines: true, sites: true, startHere: true, view: [39, -96, 4] };
 const S = { ...DEFAULTS, ...(JSON.parse(localStorage.getItem("nwsradar.v1") || "null") || {}) };
 if (!["dark","streets","topo","imagery","relief"].includes(S.base)) S.base = "dark";
-if (S.sat !== "off" && !SAT_KINDS[S.sat]) S.sat = "off";
+delete S.sat;                                          // the first satellite build saved "off" as a kind
+if (!SAT_KINDS[S.satKind]) S.satKind = "ir";
 const save = () => localStorage.setItem("nwsradar.v1", JSON.stringify(S));
 
 // ------------------------------------------------------------------ map
@@ -95,6 +96,26 @@ function showSatTime(t) {
 const sat = createSatellite(map, { track, pane: "sat", onTime: showSatTime });
 sat.setOpacity(S.satOpacity);
 setInterval(() => showSatTime(sat.time), 60000);
+// The satellite is one still picture (the latest), so it's only shown with the latest radar frame: playing the
+// loop or stepping back in it hides it, rather than suggesting the clouds belong to an old frame.
+let cloudsHidden = false;
+function updateClouds() {
+  const list = frameList();
+  cloudsHidden = S.clouds && (playing || (list.length > 1 && idx < list.length - 1));
+  map.getPane("sat").style.display = cloudsHidden ? "none" : "";
+  const el = $("sumSat");
+  el.hidden = !S.clouds;
+  el.textContent = cloudsHidden ? "clouds hidden during loop" : `w/ ${SAT_KINDS[S.satKind].short}`;
+}
+let toastTimer = null;
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg; el.hidden = false;
+  void el.offsetWidth;                                 // let it render hidden first, so it fades in
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.classList.remove("show"); setTimeout(() => (el.hidden = true), 400); }, 3500);
+}
 
 map.attributionControl.addAttribution('Radar &amp; alerts: <a href="https://www.weather.gov/">NWS</a>, <a href="https://mesonet.agron.iastate.edu/">IEM</a>');
 
@@ -325,6 +346,7 @@ function render() {
   }
   updateSlider(list);
   showTime(t);
+  updateClouds();
 }
 
 // ------------------------------------------------------------------ the main loop: figure out what's needed and ask for it
@@ -392,6 +414,8 @@ function setPlaying(on) {
   $("btnPlay").textContent = on ? "❚❚" : "▶";
   $("btnPlay").classList.toggle("on", on);
   clearTimeout(animTimer);
+  updateClouds();
+  if (on && S.clouds) toast("Satellite clouds are hidden while the loop plays: they're a single, latest picture, not an animation.");
   if (on) {
     if (!loopOn) { loopOn = true; sync(); }
     animTimer = setTimeout(tick, S.speed);
@@ -561,7 +585,7 @@ function syncUI() {
   fillProducts();
   $("rngOpacity").value = Math.round(S.opacity * 100); $("opVal").textContent = `${Math.round(S.opacity * 100)}%`;
   $("selLoop").value = S.loopMin; $("selSpeed").value = S.speed; $("selAlerts").value = S.alerts; $("selBase").value = S.base;
-  $("selSat").value = S.sat; $("rowSatOp").hidden = S.sat === "off";
+  $("chkClouds").checked = S.clouds; $("satOpts").hidden = !S.clouds; $("selSat").value = S.satKind;
   $("rngSatOp").value = Math.round(S.satOpacity * 100); $("satOpVal").textContent = `${Math.round(S.satOpacity * 100)}%`;
   $("chkLines").checked = S.lines; $("chkSites").checked = S.sites; $("chkStartHere").checked = S.startHere;
 }
@@ -584,7 +608,9 @@ $("selLoop").onchange = (e) => { S.loopMin = +e.target.value; save(); if (loopOn
 $("selSpeed").onchange = (e) => { S.speed = +e.target.value; save(); };
 $("selAlerts").onchange = (e) => { S.alerts = e.target.value; save(); alerts.setMode(S.alerts); };
 $("selBase").onchange = (e) => { S.base = e.target.value; save(); setBase(); };
-$("selSat").onchange = (e) => { S.sat = e.target.value; save(); syncUI(); sat.set(S.sat); };
+const applyClouds = () => { sat.set(S.clouds ? S.satKind : "off"); updateClouds(); };
+$("chkClouds").onchange = (e) => { S.clouds = e.target.checked; save(); syncUI(); applyClouds(); };
+$("selSat").onchange = (e) => { S.satKind = e.target.value; save(); applyClouds(); };
 $("rngSatOp").oninput = (e) => { S.satOpacity = +e.target.value / 100; $("satOpVal").textContent = `${e.target.value}%`; save(); sat.setOpacity(S.satOpacity); };
 $("chkLines").onchange = (e) => { S.lines = e.target.checked; save(); drawLines(); };
 $("chkSites").onchange = (e) => { S.sites = e.target.checked; save(); drawSites(); };
@@ -612,9 +638,9 @@ window.addEventListener("offline", () => setStatus("Offline", true));
 // ------------------------------------------------------------------ start
 (async () => {
   setBase();
-  $("selSat").innerHTML = `<option value="off">Off</option>` +
+  $("selSat").innerHTML =
     Object.entries(SAT_KINDS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("");
-  sat.set(S.sat);
+  applyClouds();
   try { SITES = await (await fetch("data/sites.json")).json(); } catch { SITES = []; }
   SITES.sort((a, b) => (a[2] + a[1]).localeCompare(b[2] + b[1]));
   $("selSite").innerHTML = SITES.map(([id, n, st]) => `<option value="${id}">${st} · ${n} (${id})</option>`).join("");

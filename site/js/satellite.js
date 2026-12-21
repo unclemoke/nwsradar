@@ -11,9 +11,9 @@ const IEM = "https://mesonet.agron.iastate.edu";
 const GIBS = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best";
 
 export const SAT_KINDS = {
-  ir: { name: "Infrared clouds (live)", iem: "conus_ch13", clouds: true, json: "channel13/GOES-19_C13.json" },
-  vis: { name: "Visible (live, daytime)", iem: "conus_ch02", json: "channel02/GOES-19_C02.json" },
-  geocolor: { name: "GeoColor (NASA, ~1 hr old)", gibs: "GOES-East_ABI_GeoColor", matrix: "GoogleMapsCompatible_Level7", max: 7 },
+  ir: { name: "Infrared (live)", short: "Infrared clouds", iem: "conus_ch13", clouds: true, json: "channel13/GOES-19_C13.json" },
+  vis: { name: "Visible (live, daytime)", short: "Visible clouds", iem: "conus_ch02", json: "channel02/GOES-19_C02.json" },
+  geocolor: { name: "GeoColor (NASA, ~1 hr old)", short: "GeoColor clouds", gibs: "GOES-East_ABI_GeoColor", matrix: "GoogleMapsCompatible_Level7", max: 7 },
 };
 const ATTR = {
   iem: 'Satellite: NOAA GOES via <a href="https://mesonet.agron.iastate.edu/">IEM</a>',

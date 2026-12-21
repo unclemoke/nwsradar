@@ -21,9 +21,11 @@
   <button id="btnPanel" class="chip main" aria-label="Radar settings">
     <span id="sumProduct">Base reflectivity</span>
     <span id="sumWhere" class="dim">National mosaic</span>
+    <span id="sumSat" class="dim" hidden></span>
   </button>
   <div id="status" class="chip status" hidden></div>
 </header>
+<div id="toast" role="status" hidden></div>
 
 <div id="sideBtns">
   <button id="btnAlerts" class="round" aria-label="Alerts in view"><span class="ico">⚠</span><span id="alertCount" class="badge" hidden>0</span></button>
@@ -63,6 +65,16 @@
   <label>Radar opacity <span id="opVal" class="dim"></span>
     <input id="rngOpacity" type="range" min="20" max="100" step="5">
   </label>
+  <label class="check"><input id="chkClouds" type="checkbox"> Satellite clouds</label>
+  <div id="satOpts" class="sub">
+    <label>Picture <span id="satTime" class="dim"></span>
+      <select id="selSat"></select>
+    </label>
+    <label>Cloud opacity <span id="satOpVal" class="dim"></span>
+      <input id="rngSatOp" type="range" min="20" max="100" step="5">
+    </label>
+    <p class="fine">A single, latest picture: hidden while the radar loop plays.</p>
+  </div>
   <label>Loop length
     <select id="selLoop">
       <option value="30">30 minutes</option>
@@ -95,12 +107,6 @@
       <option value="imagery">USGS imagery</option>
       <option value="relief">USGS shaded relief</option>
     </select>
-  </label>
-  <label>Satellite clouds <span id="satTime" class="dim"></span>
-    <select id="selSat"></select>
-  </label>
-  <label id="rowSatOp">Satellite opacity <span id="satOpVal" class="dim"></span>
-    <input id="rngSatOp" type="range" min="20" max="100" step="5">
   </label>
   <label class="check"><input id="chkLines" type="checkbox"> State &amp; county lines over radar</label>
   <label class="check"><input id="chkSites" type="checkbox"> Show radar site markers</label>
