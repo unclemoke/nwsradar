@@ -96,10 +96,16 @@
       <option value="relief">USGS shaded relief</option>
     </select>
   </label>
+  <label>Satellite clouds <span id="satTime" class="dim"></span>
+    <select id="selSat"></select>
+  </label>
+  <label id="rowSatOp">Satellite opacity <span id="satOpVal" class="dim"></span>
+    <input id="rngSatOp" type="range" min="20" max="100" step="5">
+  </label>
   <label class="check"><input id="chkLines" type="checkbox"> State &amp; county lines over radar</label>
   <label class="check"><input id="chkSites" type="checkbox"> Show radar site markers</label>
   <label class="check"><input id="chkStartHere" type="checkbox"> Open at my location</label>
-  <p class="fine">Radar: NWS (opengeo.ncep.noaa.gov). Alerts: api.weather.gov. Your browser talks to them directly;
+  <p class="fine">Radar: NWS (opengeo.ncep.noaa.gov). Alerts: api.weather.gov. Satellite: NOAA GOES via Iowa State and NASA. Your browser talks to them directly;
     this site stores nothing and tracks nothing. <a href="about.html">About</a></p>
 </section>
 

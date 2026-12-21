@@ -8,6 +8,7 @@
 
 import { track } from "./progress.js";
 import { createAlerts, renderAlertList } from "./alerts.js";
+import { createSatellite, SAT_KINDS } from "./satellite.js";
 
 const GEO = "https://opengeo.ncep.noaa.gov/geoserver";
 const IEM = "https://mesonet.agron.iastate.edu";
@@ -25,15 +26,18 @@ const $ = (id) => document.getElementById(id);
 
 // ------------------------------------------------------------------ saved settings
 const DEFAULTS = { mode: "national", site: null, natProduct: "conus_bref_qcd", siteProduct: "sr_bref", opacity: 0.75,
-  loopMin: 60, speed: 450, alerts: "land", base: "dark", lines: true, sites: true, startHere: true, view: [39, -96, 4] };
+  loopMin: 60, speed: 450, alerts: "land", sat: "off", satOpacity: 0.6, base: "dark", lines: true, sites: true, startHere: true, view: [39, -96, 4] };
 const S = { ...DEFAULTS, ...(JSON.parse(localStorage.getItem("nwsradar.v1") || "null") || {}) };
 if (!["dark","streets","topo","imagery","relief"].includes(S.base)) S.base = "dark";
+if (S.sat !== "off" && !SAT_KINDS[S.sat]) S.sat = "off";
 const save = () => localStorage.setItem("nwsradar.v1", JSON.stringify(S));
 
 // ------------------------------------------------------------------ map
 const map = L.map("map", { zoomControl: false, attributionControl: true, worldCopyJump: false, minZoom: 3, maxZoom: 12 })
   .setView([S.view[0], S.view[1]], S.view[2]);
 map.attributionControl.setPrefix('<span class="credit">A <a href="https://github.com/unclemoke/nwsradar" target="_blank" rel="noopener">vibe-coded site</a> by Uncle Moke and Claude Opus 5.5</span>');
+map.createPane("sat").style.zIndex = 300;            // satellite: over the basemap, under the radar
+map.getPane("sat").style.pointerEvents = "none";
 map.createPane("radar").style.zIndex = 380;
 map.createPane("labels").style.zIndex = 450;
 map.getPane("labels").style.pointerEvents = "none";
@@ -80,6 +84,18 @@ async function drawLines() {
 }
 let lastLineZoom = map.getZoom() >= 6;
 map.on("zoomend", () => { const z = map.getZoom() >= 6; if (z !== lastLineZoom) { lastLineZoom = z; drawLines(); } });
+// ------------------------------------------------------------------ satellite
+const fmtClock = (d) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+function showSatTime(t) {
+  const el = $("satTime");
+  if (!t) { el.textContent = ""; return; }
+  const d = new Date(t), mins = Math.round((Date.now() - d) / 60000);
+  el.textContent = `${fmtClock(d)} · ${mins < 1 ? "just now" : mins < 90 ? `${mins} min ago` : `${Math.round(mins / 60)} h ago`}`;
+}
+const sat = createSatellite(map, { track, pane: "sat", onTime: showSatTime });
+sat.setOpacity(S.satOpacity);
+setInterval(() => showSatTime(sat.time), 60000);
+
 map.attributionControl.addAttribution('Radar &amp; alerts: <a href="https://www.weather.gov/">NWS</a>, <a href="https://mesonet.agron.iastate.edu/">IEM</a>');
 
 // ------------------------------------------------------------------ radar sites
@@ -545,6 +561,8 @@ function syncUI() {
   fillProducts();
   $("rngOpacity").value = Math.round(S.opacity * 100); $("opVal").textContent = `${Math.round(S.opacity * 100)}%`;
   $("selLoop").value = S.loopMin; $("selSpeed").value = S.speed; $("selAlerts").value = S.alerts; $("selBase").value = S.base;
+  $("selSat").value = S.sat; $("rowSatOp").hidden = S.sat === "off";
+  $("rngSatOp").value = Math.round(S.satOpacity * 100); $("satOpVal").textContent = `${Math.round(S.satOpacity * 100)}%`;
   $("chkLines").checked = S.lines; $("chkSites").checked = S.sites; $("chkStartHere").checked = S.startHere;
 }
 $("btnPanel").onclick = () => { $("panel").hidden = !$("panel").hidden; $("sheet").hidden = true; };
@@ -566,6 +584,8 @@ $("selLoop").onchange = (e) => { S.loopMin = +e.target.value; save(); if (loopOn
 $("selSpeed").onchange = (e) => { S.speed = +e.target.value; save(); };
 $("selAlerts").onchange = (e) => { S.alerts = e.target.value; save(); alerts.setMode(S.alerts); };
 $("selBase").onchange = (e) => { S.base = e.target.value; save(); setBase(); };
+$("selSat").onchange = (e) => { S.sat = e.target.value; save(); syncUI(); sat.set(S.sat); };
+$("rngSatOp").oninput = (e) => { S.satOpacity = +e.target.value / 100; $("satOpVal").textContent = `${e.target.value}%`; save(); sat.setOpacity(S.satOpacity); };
 $("chkLines").onchange = (e) => { S.lines = e.target.checked; save(); drawLines(); };
 $("chkSites").onchange = (e) => { S.sites = e.target.checked; save(); drawSites(); };
 $("chkStartHere").onchange = (e) => { S.startHere = e.target.checked; save(); };
@@ -581,6 +601,7 @@ let lastRefresh = Date.now();
 function refreshAll(force) {
   lastRefresh = Date.now();
   sync({ fresh: force });
+  sat.refresh();
   if (S.alerts !== "off") alerts.refresh(force);
 }
 setInterval(() => { if (!document.hidden) refreshAll(false); }, REFRESH_MS);
@@ -591,6 +612,9 @@ window.addEventListener("offline", () => setStatus("Offline", true));
 // ------------------------------------------------------------------ start
 (async () => {
   setBase();
+  $("selSat").innerHTML = `<option value="off">Off</option>` +
+    Object.entries(SAT_KINDS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("");
+  sat.set(S.sat);
   try { SITES = await (await fetch("data/sites.json")).json(); } catch { SITES = []; }
   SITES.sort((a, b) => (a[2] + a[1]).localeCompare(b[2] + b[1]));
   $("selSite").innerHTML = SITES.map(([id, n, st]) => `<option value="${id}">${st} · ${n} (${id})</option>`).join("");
