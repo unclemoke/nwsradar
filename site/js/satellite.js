@@ -17,11 +17,39 @@ const RE = "https://realearth.ssec.wisc.edu";
 export const SAT_KINDS = {
   ir: { name: "Infrared (live)", short: "Infrared clouds", iem: "conus_ch13", clouds: true, json: "channel13/GOES-19_C13.json" },
   vis: { name: "Visible (live, daytime)", short: "Visible clouds", iem: "conus_ch02", json: "channel02/GOES-19_C02.json" },
-  phase: { name: "Cloud phase by day / Night microphysics", short: "Cloud phase / Night microphysics",
+  phase: { name: "Cloud phase / Night microphysics", short: "Cloud phase / Night microphysics",
     re: { day: "G19-ABI-CONUS-cloud-phase", night: "G19-ABI-CONUS-night-microphysics" } },
   dust: { name: "Dust RGB", short: "Dust RGB", re: { day: "G19-ABI-CONUS-dust", night: "G19-ABI-CONUS-dust" } },
   geocolor: { name: "GeoColor (NASA, ~1 hr old)", short: "GeoColor clouds", gibs: "GOES-East_ABI_GeoColor", matrix: "GoogleMapsCompatible_Level7", max: 7 },
 };
+// Colour keys. The RGB ones are from the official quick guides: NOAA/NASA SPoRT (Night Microphysics, Dust) and
+// EUMETrain (Cloud Phase); the hex values are read off their swatches. A key row is [colour, label] where colour
+// may be a CSS gradient.
+export const SAT_KEYS = {
+  ir: { title: "Infrared clouds", rows: [
+    ["linear-gradient(90deg,transparent,#8a8f96)", "Clear, or low warm cloud (map shows through)"],
+    ["#c8ccd2", "Mid-level cloud"], ["#ffffff", "High, cold cloud tops (storms)"]] },
+  vis: { title: "Visible", rows: [["linear-gradient(90deg,#000,#fff)", "Brighter = thicker cloud (or snow)"],
+    ["#000", "Black after dark: daytime only"]] },
+  geocolor: { title: "GeoColor", rows: [["linear-gradient(90deg,#2d5a2a,#c8b48a,#fff)", "Day: true colour"],
+    ["#5a7ab8", "Night: low cloud (blue tint)"], ["#e8e8e8", "Night: high cloud"], ["#f0c060", "Night: city lights"]] },
+  "G19-ABI-CONUS-night-microphysics": { title: "Night microphysics", rows: [
+    ["#9db7b4", "Fog (dull aqua to grey)"], ["#6fe0d2", "Very low, warm cloud"], ["#bdf06e", "Low, cool cloud"],
+    ["#d8e68a", "Mid water cloud"], ["#a8865a", "Mid, thick water/ice cloud"], ["#7a1414", "High, thick cloud"],
+    ["repeating-linear-gradient(90deg,#a01818 0 3px,#e8d040 3px 5px)", "High, very cold cloud (noisy)"],
+    ["#1c2a8c", "High, thin ice cloud"], ["#6a2a8a", "High, very thin ice cloud"], ["#15101c", "High, thin cloud"],
+    ["#d98aa0", "Clear ground (varies)"]] },
+  "G19-ABI-CONUS-cloud-phase": { title: "Cloud phase (daytime)", rows: [
+    ["#4a6fe0", "Thick ice cloud, large particles"], ["#80e0f0", "Thick ice cloud, small particles"],
+    ["#7a9070", "Thin ice cloud"], ["#fbe3b5", "Thick water cloud, small drops"], ["#f2a2c6", "Thick water cloud, larger drops"],
+    ["#9a4ab8", "Very large drops / mixed phase"], ["#4a2414", "Land (no snow)"], ["#000", "Sea"],
+    ["#2a2ab0", "Snow or sea ice"], ["#f0d020", "Desert"]] },
+  "G19-ABI-CONUS-dust": { title: "Dust", rows: [
+    ["#f040b0", "Dust (day). At night, low dust turns purple"], ["#c8a0e8", "Low water cloud"], ["#a07838", "Mid, thick cloud"],
+    ["#3a6a2a", "Mid, thin cloud"], ["#7a1010", "Cold, thick cloud"], ["#000", "High, thin ice cloud"],
+    ["#2a30d0", "Very thin cloud over warm ground"], ["#c0dcf8", "Desert surface (day)"]] },
+};
+
 const ATTR = {
   iem: 'Satellite: NOAA GOES via <a href="https://mesonet.agron.iastate.edu/">IEM</a>',
   gibs: 'Satellite: NOAA GOES via <a href="https://earthdata.nasa.gov/gibs">NASA GIBS</a>',
@@ -60,7 +88,7 @@ async function latestTime(k, product) {
 }
 
 export function createSatellite(map, { track, pane, onTime }) {
-  let kind = "off", opacity = 0.7, layer = null, time = null, shownKey = null, gen = 0;
+  let kind = "off", opacity = 0.7, layer = null, time = null, shownKey = null, shownProduct = null, gen = 0;
 
   // the day/night pair switches on whether the sun is up in the middle of the map
   function productFor(k) {
@@ -147,7 +175,7 @@ export function createSatellite(map, { track, pane, onTime }) {
     if (SAT_KINDS[kind] !== k) return;                       // changed while we were asking
     const key = `${product}|${got?.stamp}`;
     if (!force && layer && got && key === shownKey) return;   // nothing new
-    shownKey = key; time = got?.t || null; onTime?.(time);
+    shownKey = key; shownProduct = product; time = got?.t || null; onTime?.(time);
     swapIn(makeLayer(k, got?.stamp, product));
   }
 
@@ -156,5 +184,7 @@ export function createSatellite(map, { track, pane, onTime }) {
     setOpacity(o) { opacity = o; map.eachLayer((l) => l._satLayer && l.setOpacity(o)); },
     refresh() { if (kind !== "off") update(false); },
     get time() { return time; },
+    // which colour key applies to what's on screen
+    get keyId() { return kind === "off" ? null : shownProduct && SAT_KEYS[shownProduct] ? shownProduct : kind; },
   };
 }

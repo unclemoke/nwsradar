@@ -8,7 +8,7 @@
 
 import { track } from "./progress.js";
 import { createAlerts, renderAlertList } from "./alerts.js";
-import { createSatellite, SAT_KINDS } from "./satellite.js";
+import { createSatellite, SAT_KINDS, SAT_KEYS } from "./satellite.js";
 
 const GEO = "https://opengeo.ncep.noaa.gov/geoserver";
 const IEM = "https://mesonet.agron.iastate.edu";
@@ -87,7 +87,18 @@ let lastLineZoom = map.getZoom() >= 6;
 map.on("zoomend", () => { const z = map.getZoom() >= 6; if (z !== lastLineZoom) { lastLineZoom = z; drawLines(); } });
 // ------------------------------------------------------------------ satellite
 const fmtClock = (d) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+function showSatKey() {
+  const key = SAT_KEYS[sat?.keyId];
+  const el = $("satKey");
+  el.hidden = !key;
+  if (!key) return;
+  const k = SAT_KINDS[S.satKind];
+  const which = k?.re && k.re.day !== k.re.night ? `<div class="keyNote">Showing <b>${key.title.toLowerCase()}</b>: it switches with day and night at the middle of the map.</div>` : "";
+  el.innerHTML = which + key.rows.map(([c, label]) => `<div class="keyRow"><i style="background:${c}"></i><span>${label}</span></div>`).join("") +
+    (k?.re ? `<div class="keyNote">Colours vary with season, latitude and time of day.</div>` : "");
+}
 function showSatTime(t) {
+  showSatKey();
   const el = $("satTime");
   if (!t) { el.textContent = ""; return; }
   const d = new Date(t), mins = Math.round((Date.now() - d) / 60000);
