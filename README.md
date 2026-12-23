@@ -8,7 +8,7 @@ Live: **https://radar.unclemoke.com**
 - National mosaic (base/composite reflectivity, echo tops, precipitation type) or any single NEXRAD site
   (base reflectivity, base velocity, storm-relative velocity, hydrometeor type, 1-hour and storm-total precipitation)
 - Loop animation of up to two hours, with a loading bar; the map never blanks while new images load
-- Satellite pictures under the radar: live infrared clouds (default), visible, cloud phase / night microphysics, dust, GeoColor
+- Satellite pictures under the radar, moving in step with the loop: live infrared clouds (default), visible, cloud phase / night microphysics, dust, GeoColor
 - Active alerts drawn in NWS hazard colours; tap an area for the full alert text
 - Colour legend, scale bar, state and county lines over the radar, radar site markers
 - Opens on your location (optional); works as a home-screen app that opens without a signal
@@ -23,9 +23,8 @@ There's no build step and no server code. `site/` is the whole app: static HTML,
 | Storm-relative velocity | Iowa Environmental Mesonet, `cgi-bin/wms/nexrad/ridge.cgi` (`layers=single-archive`, `sector`, `prod`, `year/month/day/time`) and `json/radar.py?operation=list` | IEM's per-site archive holds only N0B and N0S |
 | Alerts | `api.weather.gov/alerts/active?status=actual` | CORS open; most alerts name zones instead of carrying a polygon |
 | Alert outlines | NWS zone, county, fire-zone and marine-zone shapefiles, simplified with mapshaper (`site/zones/`) | ~2.4 MB gzipped, fetched only when an alert needs them |
-| Satellite: infrared, visible | Iowa Environmental Mesonet, `cgi-bin/wms/goes_east.cgi` (`conus_ch13`, `conus_ch02`); newest time from `data/gis/images/GOES/conus/.../GOES-19_*.json` | latest picture only, ~5 min old; infrared redrawn in the browser as white clouds |
-| Satellite: cloud phase, night microphysics, dust | UW-Madison SSEC RealEarth, `tiles/{product}/{YYYYMMDD}/{HHMMSS}/{z}/{x}/{y}.png`, times from `api/times?products=` | 5-min steps, a week of history; cloud phase by day, night microphysics after dark |
-| Satellite: GeoColor | NASA GIBS WMTS, `GOES-East_ABI_GeoColor` | 40&ndash;80 min behind |
+| Satellite | UW-Madison SSEC RealEarth, `tiles/G19-ABI-CONUS-{product}/{YYYYMMDD}/{HHMMSS}/{z}/{x}/{y}.png`, times from `api/times?products=` | 5-min steps, a week of history, so clouds loop with the radar; infrared redrawn in the browser as white clouds. Anonymous visitors get [500 megapixels per 24 h](https://realearth.ssec.wisc.edu/doc/watermarks.php) before watermarks; the app counts and stops at 450 |
+| Satellite stand-ins | IEM `cgi-bin/wms/goes_east.cgi` (infrared, visible), NASA GIBS `GOES-East_ABI_GeoColor` | latest picture only, used when RealEarth isn't answering |
 | Basemaps | OpenStreetMap (the dark one is OSM inverted in CSS), USGS National Map | no keys needed |
 
 ## Run it

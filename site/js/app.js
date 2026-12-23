@@ -93,31 +93,34 @@ function showSatKey() {
   el.hidden = !key;
   if (!key) return;
   const k = SAT_KINDS[S.satKind];
-  const which = k?.re && k.re.day !== k.re.night ? `<div class="keyNote">Showing <b>${key.title.toLowerCase()}</b>: it switches with day and night at the middle of the map.</div>` : "";
+  const which = k?.night ? `<div class="keyNote">Showing <b>${key.title.toLowerCase()}</b>: it switches with day and night at the middle of the map.</div>` : "";
   el.innerHTML = which + key.rows.map(([c, label]) => `<div class="keyRow"><i style="background:${c}"></i><span>${label}</span></div>`).join("") +
-    (k?.re ? `<div class="keyNote">Colours vary with season, latitude and time of day.</div>` : "");
+    (sat.keyId !== S.satKind ? `<div class="keyNote">Colours vary with season, latitude and time of day.</div>` : "");
 }
-function showSatTime(t) {
+function showSatTime() {
   showSatKey();
-  const el = $("satTime");
+  const el = $("satTime"), t = sat.time;
   if (!t) { el.textContent = ""; return; }
-  const d = new Date(t), mins = Math.round((Date.now() - d) / 60000);
-  el.textContent = `${fmtClock(d)} · ${mins < 1 ? "just now" : mins < 90 ? `${mins} min ago` : `${Math.round(mins / 60)} h ago`}`;
+  const mins = Math.round((Date.now() - t) / 60000);
+  el.textContent = `${fmtClock(new Date(t))} · ${mins < 1 ? "just now" : mins < 90 ? `${mins} min ago` : `${Math.round(mins / 60)} h ago`}`;
 }
-const sat = createSatellite(map, { track, pane: "sat", onTime: showSatTime });
+const sat = createSatellite(map, { track, pane: "sat", onChange: () => updateClouds() });
 sat.setOpacity(S.satOpacity);
-setInterval(() => showSatTime(sat.time), 60000);
-// The satellite is one still picture (the latest), so it's only shown with the latest radar frame: playing the
-// loop or stepping back in it hides it, rather than suggesting the clouds belong to an old frame.
-let cloudsHidden = false;
+// Each radar frame gets the cloud picture nearest to it in time. History is only kept while the loop is playing or
+// being stepped through; otherwise just the latest picture is.
+const inHistory = () => playing || !follow;
+function wantClouds() { if (S.clouds) sat.want(inHistory() ? wanted : null); }
+let satShown = "";
 function updateClouds() {
-  const list = frameList();
-  cloudsHidden = S.clouds && (playing || (list.length > 1 && idx < list.length - 1));
-  map.getPane("sat").style.display = cloudsHidden ? "none" : "";
-  const el = $("sumSat");
+  const list = frameList(), last = !list.length || idx >= list.length - 1 || idx < 0;
+  const up = sat.show(list[idx], last), el = $("sumSat");
   el.hidden = !S.clouds;
-  el.textContent = cloudsHidden ? "clouds hidden during loop" : `w/ ${SAT_KINDS[S.satKind].short}`;
+  el.textContent = up ? `w/ ${SAT_KINDS[S.satKind].short}` : inHistory() && !sat.canLoop ? "clouds hidden during loop"
+    : sat.ready(list[idx], last) ? "no cloud picture for this time" : "loading clouds…";
+  const now = `${sat.keyId}|${sat.time}`;
+  if (now !== satShown) { satShown = now; showSatTime(); }
 }
+setInterval(showSatTime, 60000);
 let toastTimer = null;
 function toast(msg) {
   const el = $("toast");
@@ -217,13 +220,14 @@ function getCaps(ws, maxAge) {
   return promise;
 }
 
+// Loop frames: the first scan in each clock interval (5 minutes for a 1-hour loop), plus the newest one. Tied to the
+// clock rather than to the newest scan, so when a new scan comes in the frames already loaded are still the right ones.
 function pickTimes(times, minutes) {
-  const last = Date.parse(times[times.length - 1]);
-  const win = times.filter((t) => Date.parse(t) >= last - minutes * 60000);
+  const from = Date.parse(times[times.length - 1]) - minutes * 60000;
+  const win = times.filter((t) => Date.parse(t) >= from);
   if (win.length <= MAX_FRAMES) return win;
-  const out = new Set();
-  for (let i = 0; i < MAX_FRAMES; i++) out.add(win[Math.round((i * (win.length - 1)) / (MAX_FRAMES - 1))]);
-  return [...out];
+  const step = (minutes * 60000) / (MAX_FRAMES - 1), slot = (t) => Math.floor(Date.parse(t) / step);
+  return times.filter((t, i) => i === times.length - 1 || (Date.parse(t) >= from && i > 0 && slot(t) !== slot(times[i - 1])));
 }
 
 // ------------------------------------------------------------------ image loading (a small priority queue)
@@ -386,6 +390,7 @@ async function sync(opts = {}) {
     setStatus(null);
     wanted = loopOn ? pickTimes(times, S.loopMin) : [times[times.length - 1]];
 
+    wantClouds();
     const same = (set) => set && set.ws === cur.ws && set.layer === cur.layer;
     let target;
     if (same(shown) && covers(shown)) { target = shown; if (pending) { disposeSet(pending); pending = null; } }
@@ -410,12 +415,20 @@ function updateSlider(list) {
   s.max = list.length - 1;
   s.value = Math.max(0, Math.min(idx, list.length - 1));
 }
+const CLOUD_WAIT = 20000;                              // how long the loop holds for its clouds before going on without
+let playStart = 0;
 function tick() {
   const list = frameList();
   if (!playing) return;
   if (list.length) {
+    const next = idx >= list.length - 1 ? 0 : idx + 1;
+    // start moving once the radar and clouds for every frame are in, so the two move together from the first step
+    const allIn = () => wanted.length > 1 && settled(shown, wanted) && wanted.every((t) => sat.ready(t, false));
+    if (S.clouds && sat.canLoop && Date.now() - playStart < CLOUD_WAIT && !allIn()) {
+      updateClouds(); animTimer = setTimeout(tick, 200); return;
+    }
     follow = false;
-    idx = idx >= list.length - 1 ? 0 : idx + 1;
+    idx = next;
     render();
   }
   animTimer = setTimeout(tick, idx === list.length - 1 ? Math.max(1400, S.speed * 3) : S.speed);
@@ -425,17 +438,19 @@ function setPlaying(on) {
   $("btnPlay").textContent = on ? "❚❚" : "▶";
   $("btnPlay").classList.toggle("on", on);
   clearTimeout(animTimer);
-  updateClouds();
-  if (on && S.clouds) toast("Satellite clouds are hidden while the loop plays: they're a single, latest picture, not an animation.");
   if (on) {
-    if (!loopOn) { loopOn = true; sync(); }
+    playStart = Date.now();
+    if (!loopOn) { loopOn = true; sync(); } else wantClouds();
+    if (S.clouds && !sat.canLoop) toast("Clouds are hidden while the loop plays: only the latest satellite picture is available right now.");
     animTimer = setTimeout(tick, S.speed);
-  } else { follow = true; render(); }
+  } else { follow = true; render(); wantClouds(); }
 }
 $("btnPlay").onclick = () => setPlaying(!playing);
 $("frameSlider").oninput = (e) => {
   if (playing) { playing = false; clearTimeout(animTimer); $("btnPlay").textContent = "▶"; $("btnPlay").classList.remove("on"); }
+  const was = inHistory();
   idx = +e.target.value; follow = idx >= frameList().length - 1; render();
+  if (inHistory() !== was) wantClouds();
 };
 
 function showTime(t) {
@@ -619,7 +634,7 @@ $("selLoop").onchange = (e) => { S.loopMin = +e.target.value; save(); if (loopOn
 $("selSpeed").onchange = (e) => { S.speed = +e.target.value; save(); };
 $("selAlerts").onchange = (e) => { S.alerts = e.target.value; save(); alerts.setMode(S.alerts); };
 $("selBase").onchange = (e) => { S.base = e.target.value; save(); setBase(); };
-const applyClouds = () => { sat.set(S.clouds ? S.satKind : "off"); updateClouds(); };
+const applyClouds = () => { playStart = Date.now(); sat.set(S.clouds ? S.satKind : "off"); wantClouds(); updateClouds(); };
 $("chkClouds").onchange = (e) => { S.clouds = e.target.checked; save(); syncUI(); applyClouds(); };
 $("selSat").onchange = (e) => { S.satKind = e.target.value; save(); applyClouds(); };
 $("rngSatOp").oninput = (e) => { S.satOpacity = +e.target.value / 100; $("satOpVal").textContent = `${e.target.value}%`; save(); sat.setOpacity(S.satOpacity); };
@@ -638,7 +653,7 @@ let lastRefresh = Date.now();
 function refreshAll(force) {
   lastRefresh = Date.now();
   sync({ fresh: force });
-  sat.refresh();
+  wantClouds();
   if (S.alerts !== "off") alerts.refresh(force);
 }
 setInterval(() => { if (!document.hidden) refreshAll(false); }, REFRESH_MS);
