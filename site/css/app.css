@@ -37,6 +37,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
   padding: 9px 13px; font-size: 13px; line-height: 1.35; box-shadow: 0 4px 14px rgba(0,0,0,.5); opacity: 0;
   transition: opacity .3s, transform .3s; pointer-events: none; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
+#installPop { position: fixed; right: 10px; bottom: calc(var(--safe-bot) + 122px); z-index: 1000; display: flex; align-items: center;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+#installPop button, #installPop span { background: none; border: 0; padding: 9px 11px; }
+#popInstall { color: var(--accent); font-weight: 600; }
+#popHide { border-left: 1px solid var(--line) !important; }
 .chip.status { font-size: 13px; color: var(--dim); align-self: center; }
 .chip.status.warn { color: #ffd24a; }
 
@@ -88,6 +93,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #panel select { background: #0f151b; color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font-size: 15px; }
 #panel input[type=range] { accent-color: var(--accent); }
 button.wide { display: block; width: 100%; margin-top: 8px; background: #0f151b; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+#btnInstall { margin-top: 14px; border-color: var(--accent); }
 hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0 4px; }
 .fine { font-size: 12px; color: var(--dim); margin: 14px 0 0; }
 .fine a { color: var(--accent); }

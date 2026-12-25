@@ -26,6 +26,11 @@
   <div id="status" class="chip status" hidden></div>
 </header>
 <div id="toast" role="status" hidden></div>
+<div id="installPop" hidden>
+  <button id="popInstall" hidden>Install as app</button>
+  <span id="popIos" hidden>Install: Share → Add to Home Screen</span>
+  <button id="popHide" class="dim">Hide</button>
+</div>
 
 <div id="sideBtns">
   <button id="btnAlerts" class="round" aria-label="Alerts in view"><span class="ico">⚠</span><span id="alertCount" class="badge" hidden>0</span></button>
@@ -112,6 +117,8 @@
   <label class="check"><input id="chkLines" type="checkbox"> State &amp; county lines over radar</label>
   <label class="check"><input id="chkSites" type="checkbox"> Show radar site markers</label>
   <label class="check"><input id="chkStartHere" type="checkbox"> Open at my location</label>
+  <button id="btnInstall" class="wide" hidden>Install as app</button>
+  <p id="iosInstall" class="fine" hidden>To install as an app: tap Share, then <strong>Add to Home Screen</strong>.</p>
   <p class="fine">Radar: NWS (opengeo.ncep.noaa.gov). Alerts: api.weather.gov. Satellite: NOAA GOES via Iowa State, NASA and UW&ndash;Madison SSEC. Your browser talks to them directly;
     this site stores nothing and tracks nothing. <a href="about.html">About</a></p>
 </section>
@@ -122,6 +129,7 @@
 </section>
 
 <script src="vendor/leaflet/leaflet.js"></script>
+<script type="module" src="js/install.js"></script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>
