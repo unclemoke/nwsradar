@@ -108,6 +108,16 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0 4px; }
 .al .body pre { white-space: pre-wrap; font: 13px/1.4 ui-monospace, Consolas, monospace; margin: 0; }
 .empty { color: var(--dim); padding: 10px 0; }
 
+/* forecast for a tapped spot */
+.fcst p { margin: 8px 0; font-size: 14px; }
+.here:not(:empty) + .fcst { margin-top: 12px; }
+.fcst summary { cursor: pointer; padding: 8px 0; color: var(--accent); font-size: 14px; }
+.fcst .fine { margin-top: 10px; font-size: 12px; }
+.fcst a { color: var(--accent); }
+.retry { background: #0f151b; border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; margin-left: 6px; color: var(--fg); }
+.spotPin::before { content: ""; display: block; width: 18px; height: 18px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+  background: #ff5a4d; border: 2px solid #fff; box-shadow: 0 0 5px rgba(0,0,0,.6); }
+
 /* radar site markers' labels */
 .siteLbl { background: rgba(16,22,28,.85); color: #cfe; border: 0; box-shadow: none; font-size: 11px; padding: 1px 4px; }
 .siteLbl::before { display: none; }

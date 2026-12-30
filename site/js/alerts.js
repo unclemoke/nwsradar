@@ -114,6 +114,7 @@ function contains(a, x, y) {
 // ------------------------------------------------------------------ the layer
 export function createAlerts(map, { onChange, onStatus }) {
   map.createPane("alerts").style.zIndex = 420;
+  map.getPane("alerts").style.pointerEvents = "none";     // taps go through to the radar site markers and the map
   const renderer = L.canvas({ pane: "alerts", padding: 0.3 });
   const group = L.layerGroup().addTo(map);
   let mode = "off", raw = [], shown = [], timer = null, lastFetch = 0, inflight = null;
@@ -208,8 +209,8 @@ export function createAlerts(map, { onChange, onStatus }) {
 }
 
 // ------------------------------------------------------------------ list / text
-const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const when = (t) => t ? new Date(t).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
+export const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+export const when = (t) => t ? new Date(t).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
 
 export function renderAlertList(container, list, openFirst) {
   if (!list.length) { container.innerHTML = `<div class="empty">No active alerts here.</div>`; return; }

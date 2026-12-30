@@ -10,6 +10,7 @@ Live: **https://radar.unclemoke.com**
 - Loop animation of up to two hours, with a loading bar; the map never blanks while new images load
 - Satellite pictures under the radar, moving in step with the loop: live infrared clouds (default), visible, cloud phase / night microphysics, dust, GeoColor
 - Active alerts drawn in NWS hazard colours; tap an area for the full alert text
+- Tap anywhere in the US for the NWS text forecast at that spot
 - Colour legend, scale bar, state and county lines over the radar, radar site markers
 - Opens on your location (optional); works as a home-screen app that opens without a signal
 
@@ -22,6 +23,7 @@ There's no build step and no server code. `site/` is the whole app: static HTML,
 | Radar images | NWS map server, `opengeo.ncep.noaa.gov/geoserver/{conus or site}/ows` (WMS 1.3.0, EPSG:3857, `time=`) | CORS open; about 2 h of frame times in GetCapabilities |
 | Storm-relative velocity | Iowa Environmental Mesonet, `cgi-bin/wms/nexrad/ridge.cgi` (`layers=single-archive`, `sector`, `prod`, `year/month/day/time`) and `json/radar.py?operation=list` | IEM's per-site archive holds only N0B and N0S |
 | Alerts | `api.weather.gov/alerts/active?status=actual` | CORS open; most alerts name zones instead of carrying a polygon |
+| Forecast text | `api.weather.gov/points/{lat},{lon}`, then the `forecast` URL it names | US land only; water points link to the marine text forecast |
 | Alert outlines | NWS zone, county, fire-zone and marine-zone shapefiles, simplified with mapshaper (`site/zones/`) | ~2.4 MB gzipped, fetched only when an alert needs them |
 | Satellite | UW-Madison SSEC RealEarth, `tiles/G19-ABI-CONUS-{product}/{YYYYMMDD}/{HHMMSS}/{z}/{x}/{y}.png`, times from `api/times?products=` | 5-min steps, a week of history, so clouds loop with the radar; infrared redrawn in the browser as white clouds. Anonymous visitors get [500 megapixels per 24 h](https://realearth.ssec.wisc.edu/doc/watermarks.php) before watermarks; the app counts and stops at 450 |
 | Satellite stand-ins | IEM `cgi-bin/wms/goes_east.cgi` (infrared, visible), NASA GIBS `GOES-East_ABI_GeoColor` | latest picture only, used when RealEarth isn't answering |

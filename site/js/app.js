@@ -1,5 +1,5 @@
 // NWS Radar: radar images from NWS's own map server (opengeo.ncep.noaa.gov, the one radar.weather.gov uses),
-// active alerts from api.weather.gov, on a plain basemap. The browser fetches all of it directly; this site only
+// active alerts and tap-for-forecast text from api.weather.gov, on a plain basemap. The browser fetches all of it directly; this site only
 // serves these files.
 //
 // How the radar stays usable while it loads: each frame is one image of the visible area (plus a margin), fetched
@@ -8,6 +8,7 @@
 
 import { track } from "./progress.js";
 import { createAlerts, renderAlertList } from "./alerts.js";
+import { showForecast } from "./forecast.js";
 import { createSatellite, SAT_KINDS, SAT_KEYS } from "./satellite.js";
 
 const GEO = "https://opengeo.ncep.noaa.gov/geoserver";
@@ -26,7 +27,7 @@ const $ = (id) => document.getElementById(id);
 
 // ------------------------------------------------------------------ saved settings
 const DEFAULTS = { mode: "national", site: null, natProduct: "conus_bref_qcd", siteProduct: "sr_bref", opacity: 0.75,
-  loopMin: 60, speed: 450, alerts: "land", clouds: true, satKind: "ir", satOpacity: 0.6, base: "dark", lines: true, sites: true, startHere: true, view: [39, -96, 4] };
+  loopMin: 60, speed: 450, alerts: "land", tapForecast: true, clouds: true, satKind: "ir", satOpacity: 0.6, base: "dark", lines: true, sites: true, startHere: true, view: [39, -96, 4] };
 const S = { ...DEFAULTS, ...(JSON.parse(localStorage.getItem("nwsradar.v1") || "null") || {}) };
 if (!["dark","streets","topo","imagery","relief"].includes(S.base)) S.base = "dark";
 delete S.sat;                                          // the first satellite build saved "off" as a kind
@@ -513,10 +514,9 @@ function updateLegend(cur) {
 }
 $("legend").onclick = () => {
   if (!legendKey) return;
-  $("sheetTitle").textContent = legendKey.name;
+  showSheet(legendKey.name);
   $("sheetBody").innerHTML = `<div class="al" style="--c:#4cc46a"><div class="body" style="padding-top:10px">` +
     legendKey.key.map(([k, v]) => `<div><strong>${k}</strong> &nbsp;${v}</div>`).join("") + `</div></div>`;
-  $("sheet").hidden = false; $("panel").hidden = true;
 };
 window.addEventListener("resize", () => updateLegend(current()));
 
@@ -542,26 +542,51 @@ function updateAlertCount() {
   $("alertCount").hidden = n === 0;
   $("alertCount").textContent = n > 99 ? "99+" : n;
 }
-function openSheet(title, list, openFirst) {
+// the sheet at the bottom: alerts, the color legend, or a tapped spot's forecast
+let spot = null;                                       // the tapped spot: its pin, and a way to cancel its lookup
+function clearSpot() { spot?.pin.remove(); spot?.ctl.abort(); spot = null; }
+function hideSheet() { clearSpot(); $("sheet").hidden = true; }
+function showSheet(title) {
+  clearSpot();
   $("sheetTitle").textContent = title;
-  renderAlertList($("sheetBody"), list, openFirst);
-  $("sheet").hidden = false;
-  $("panel").hidden = true;
+  $("sheet").hidden = false; $("panel").hidden = true;
+  $("sheet").scrollTop = 0;
 }
-$("btnSheetClose").onclick = () => { $("sheet").hidden = true; };
+function openSheet(title, list, openFirst) {
+  showSheet(title);
+  renderAlertList($("sheetBody"), list, openFirst);
+}
+$("btnSheetClose").onclick = hideSheet;
 $("btnAlerts").onclick = () => {
-  if (!$("sheet").hidden) { $("sheet").hidden = true; return; }
+  if (!$("sheet").hidden) { hideSheet(); return; }
   if (S.alerts === "off") { openSheet("Alerts", [], false); $("sheetBody").innerHTML = `<div class="empty">Alerts are turned off. Turn them on in the settings panel.</div>`; return; }
   const list = alerts.inView(map.getBounds());
   openSheet(`${list.length} alert${list.length === 1 ? "" : "s"} in view`, list, list.length === 1);
 };
-map.on("click", (e) => {
-  if (!$("panel").hidden) { $("panel").hidden = true; return; }
-  if (S.alerts === "off") return;
-  const hits = alerts.at(e.latlng);
+// Alerts at the tapped spot, folded up, with its forecast under them.
+function openSpot(latlng) {
+  const hits = S.alerts === "off" ? [] : alerts.at(latlng);
+  showSheet("Forecast");
+  const ctl = new AbortController(), body = $("sheetBody");
+  spot = { ctl, pin: L.marker(latlng, { icon: L.divIcon({ className: "spotPin", iconSize: [18, 18], iconAnchor: [9, 22] }), interactive: false }).addTo(map) };
+  body.innerHTML = `<div class="here"></div><div class="fcst"></div>`;
+  if (hits.length) renderAlertList(body.querySelector(".here"), hits, false);
+  showForecast(body.querySelector(".fcst"), latlng, ctl.signal, (place) => { $("sheetTitle").textContent = place; });
+}
+function onTap(latlng) {
+  if (S.tapForecast) { if ($("sheet").hidden) openSpot(latlng); else hideSheet(); return; }
+  const hits = S.alerts === "off" ? [] : alerts.at(latlng);
   if (hits.length) openSheet(hits.length === 1 ? "Alert here" : `${hits.length} alerts here`, hits, hits.length === 1);
-  else $("sheet").hidden = true;
+  else hideSheet();
+}
+// a double-tap zooms, so a tap waits a moment to see whether a second one follows
+let tapTimer = null;
+map.on("click", (e) => {
+  clearTimeout(tapTimer);
+  if (!$("panel").hidden) { $("panel").hidden = true; return; }
+  tapTimer = setTimeout(() => onTap(e.latlng), 280);
 });
+map.on("dblclick", () => clearTimeout(tapTimer));
 
 // ------------------------------------------------------------------ my location
 let me = null;
@@ -613,9 +638,9 @@ function syncUI() {
   $("selLoop").value = S.loopMin; $("selSpeed").value = S.speed; $("selAlerts").value = S.alerts; $("selBase").value = S.base;
   $("chkClouds").checked = S.clouds; $("satOpts").hidden = !S.clouds; $("selSat").value = S.satKind;
   $("rngSatOp").value = Math.round(S.satOpacity * 100); $("satOpVal").textContent = `${Math.round(S.satOpacity * 100)}%`;
-  $("chkLines").checked = S.lines; $("chkSites").checked = S.sites; $("chkStartHere").checked = S.startHere;
+  $("chkForecast").checked = S.tapForecast; $("chkLines").checked = S.lines; $("chkSites").checked = S.sites; $("chkStartHere").checked = S.startHere;
 }
-$("btnPanel").onclick = () => { $("panel").hidden = !$("panel").hidden; $("sheet").hidden = true; };
+$("btnPanel").onclick = () => { $("panel").hidden = !$("panel").hidden; hideSheet(); };
 $("btnPanelClose").onclick = () => { $("panel").hidden = true; };
 $("selMode").onchange = (e) => {
   S.mode = e.target.value;
@@ -638,6 +663,7 @@ const applyClouds = () => { playStart = Date.now(); sat.set(S.clouds ? S.satKind
 $("chkClouds").onchange = (e) => { S.clouds = e.target.checked; save(); syncUI(); applyClouds(); };
 $("selSat").onchange = (e) => { S.satKind = e.target.value; save(); applyClouds(); };
 $("rngSatOp").oninput = (e) => { S.satOpacity = +e.target.value / 100; $("satOpVal").textContent = `${e.target.value}%`; save(); sat.setOpacity(S.satOpacity); };
+$("chkForecast").onchange = (e) => { S.tapForecast = e.target.checked; save(); };
 $("chkLines").onchange = (e) => { S.lines = e.target.checked; save(); drawLines(); };
 $("chkSites").onchange = (e) => { S.sites = e.target.checked; save(); drawSites(); };
 $("chkStartHere").onchange = (e) => { S.startHere = e.target.checked; save(); };
